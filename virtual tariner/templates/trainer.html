@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{ exercise|capitalize }} Trainer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(to right, #141e30, #243b55);
+      color: #fff;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      padding: 20px;
+      font-size: 30px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .content {
+      display: flex;
+      flex-direction: row;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 40px;
+      width: 100%;
+      padding: 20px;
+    }
+
+    .camera-box {
+      position: relative;
+      width: 720px;
+      max-width: 80%;
+      aspect-ratio: 4 / 3;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 0 20px rgba(0, 255, 150, 0.3);
+    }
+
+    video, canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-width: 250px;
+    }
+
+    .tile {
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 20px;
+      font-size: 18px;
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+    }
+
+    .tile span {
+      font-size: 28px;
+      color: #00ffb3;
+      display: block;
+      margin-top: 5px;
+    }
+
+    .btn-finish {
+      margin-top: 30px;
+      padding: 12px 28px;
+      font-size: 16px;
+      background-color: #00ffb3;
+      color: #000;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .btn-finish:hover {
+      background-color: #00ffaa;
+      transform: scale(1.05);
+    }
+  </style>
+</head>
+<body>
+
+  <header>{{ exercise|capitalize }} Trainer</header>
+
+  <div class="content">
+    <!-- Camera Section -->
+    <div class="camera-box">
+      <video id="video" autoplay muted playsinline></video>
+      <canvas id="canvas"></canvas>
+    </div>
+
+    <!-- Stats Sidebar -->
+    <div class="sidebar">
+      <div class="tile">
+        Joint Angle
+        <span id="angle">0°</span>
+      </div>
+      <div class="tile">
+        Repetitions
+        <span id="count">0</span>
+      </div>
+      <div class="tile">
+        Feedback
+        <span id="feedback">Waiting...</span>
+      </div>
+      <button class="btn-finish" onclick="endSession()">Finish Session</button>
+    </div>
+  </div>
+
+  <!-- MediaPipe Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+
+  <script>
+    const selectedExercise = "{{ exercise }}";
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    canvas.width = 720;
+    canvas.height = 540;
+
+    let count = 0;
+    let stage = "up";
+
+    function calculateAngle(a, b, c) {
+      const radians = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(a.y - b.y, a.x - b.x);
+      let angle = Math.abs(radians * 180.0 / Math.PI);
+      return angle > 180 ? 360 - angle : angle;
+    }
+
+    function giveFeedback(angle, exercise) {
+      if (exercise === "curl" && angle < 40) return "Curl higher!";
+      if (angle < 50) return "Too low!";
+      else if (angle < 70) return "Perfect!";
+      else if (angle > 160) return "Stand tall!";
+      return "Keep it steady!";
+    }
+
+    function updateStats(angleVal, reps, feedback) {
+      document.getElementById("angle").textContent = Math.round(angleVal) + "°";
+      document.getElementById("count").textContent = reps;
+      document.getElementById("feedback").textContent = feedback;
+    }
+
+    function updateReps(angle, downThresh, upThresh) {
+      if (angle < downThresh && stage === "up") stage = "down";
+      if (angle > upThresh && stage === "down") {
+        stage = "up";
+        count++;
+      }
+    }
+
+    const pose = new Pose({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
+    });
+
+    pose.setOptions({
+      modelComplexity: 1,
+      smoothLandmarks: true,
+      enableSegmentation: false,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.5
+    });
+
+    pose.onResults((results) => {
+      ctx.save();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(results.image, 0, 0, canvas.width, canvas.height);
+
+      if (results.poseLandmarks) {
+        const lm = results.poseLandmarks;
+        let angle = 0;
+
+        switch (selectedExercise) {
+          case "squat":
+            angle = calculateAngle(lm[24], lm[26], lm[28]); // Right leg
+            updateReps(angle, 70, 160);
+            updateStats(angle, count, giveFeedback(angle, "squat"));
+            break;
+          case "pushup":
+            angle = calculateAngle(lm[12], lm[14], lm[16]); // Right arm
+            updateReps(angle, 70, 160);
+            updateStats(angle, count, giveFeedback(angle, "pushup"));
+            break;
+          case "curl":
+            angle = calculateAngle(lm[11], lm[13], lm[15]); // Left arm
+            updateReps(angle, 40, 160);
+            updateStats(angle, count, giveFeedback(angle, "curl"));
+            break;
+          case "lunge":
+            angle = calculateAngle(lm[23], lm[25], lm[27]); // Left leg
+            updateReps(angle, 70, 160);
+            updateStats(angle, count, giveFeedback(angle, "lunge"));
+            break;
+          default:
+            document.getElementById("feedback").textContent = "Unknown exercise.";
+        }
+
+        window.drawConnectors(ctx, lm, window.POSE_CONNECTIONS, { color: "#00FF00", lineWidth: 4 });
+        window.drawLandmarks(ctx, lm, { color: "#FF0000", lineWidth: 2 });
+      }
+
+      ctx.restore();
+    });
+
+    async function startCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        video.srcObject = stream;
+        video.onloadedmetadata = () => {
+          video.play();
+          requestAnimationFrame(loop);
+        };
+      } catch (err) {
+        alert("❌ Unable to access camera.");
+        console.error(err);
+      }
+    }
+
+    async function loop() {
+      await pose.send({ image: video });
+      requestAnimationFrame(loop);
+    }
+
+    async function endSession() {
+      const response = await fetch('/save_session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          exercise: selectedExercise,
+          reps: count
+        })
+      });
+
+      const result = await response.json();
+      if (result.status === 'ok') {
+        alert("✅ Session saved!");
+        window.location.href = "/dashboard";
+      } else {
+        alert("⚠️ Error saving session.");
+      }
+    }
+
+    startCamera();
+  </script>
+</body>
+</html>

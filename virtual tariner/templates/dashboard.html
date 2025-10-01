@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ user|capitalize }}'s Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600&family=Rubik&display=swap" rel="stylesheet">
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Rubik', sans-serif;
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      color: #fff;
+    }
+
+    header {
+      padding: 30px 20px 10px;
+      text-align: center;
+      background-color: rgba(0, 0, 0, 0.3);
+    }
+
+    header h1 {
+      font-size: 36px;
+      margin: 0;
+      font-family: 'Orbitron', sans-serif;
+      color: #00ffb3;
+    }
+
+    .quote {
+      text-align: center;
+      margin: 10px auto 30px;
+      font-size: 18px;
+      font-style: italic;
+      color: #00ffaa;
+    }
+
+    .actions {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin-bottom: 40px;
+    }
+
+    .btn {
+      padding: 12px 26px;
+      font-size: 16px;
+      font-weight: bold;
+      background-color: #00ffb3;
+      color: #000;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.3s;
+      box-shadow: 0 0 12px rgba(0, 255, 179, 0.4);
+    }
+
+    .btn:hover {
+      transform: scale(1.05);
+      background-color: #00ffaa;
+    }
+
+    .history-title {
+      text-align: center;
+      font-size: 24px;
+      margin-top: 10px;
+      color: #00ffaa;
+    }
+
+    .tiles {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 20px;
+      padding: 20px;
+      max-width: 1200px;
+      margin: 0 auto 50px;
+    }
+
+    .tile {
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 16px;
+      padding: 20px;
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 6px 20px rgba(0, 255, 179, 0.08);
+      transition: 0.3s ease;
+      cursor: pointer;
+    }
+
+    .tile:hover {
+      transform: scale(1.02);
+      box-shadow: 0 0 10px rgba(0, 255, 179, 0.5);
+    }
+
+    .tile h2 {
+      font-size: 22px;
+      margin-bottom: 10px;
+      color: #00ffb3;
+    }
+
+    .tile p {
+      font-size: 16px;
+      margin: 6px 0;
+    }
+
+    .no-data {
+      text-align: center;
+      font-size: 20px;
+      color: #bbb;
+      margin-top: 40px;
+    }
+
+    .logout {
+      text-align: right;
+      padding: 10px 20px;
+    }
+
+    .logout a {
+      color: #00ffb3;
+      text-decoration: none;
+      font-weight: bold;
+    }
+
+    .logout a:hover {
+      text-decoration: underline;
+    }
+
+    #history-section {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="logout">
+    <a href="{{ url_for('auth.logout') }}">Logout</a>
+  </div>
+
+  <header>
+    <h1>Welcome, {{ user|capitalize }}!</h1>
+    <div class="quote" id="quoteBox">Stay consistent, the results will follow.</div>
+  </header>
+
+  <div class="actions">
+    <a href="{{ url_for('trainer_home') }}"><button class="btn">Start Training</button></a>
+    <button class="btn" onclick="toggleHistory()">Show Workout History</button>
+  </div>
+
+  <h2 class="history-title">📅 Your Workout History</h2>
+  <div id="history-section">
+    {% if history %}
+      <div class="tiles">
+        {% for date, records in history.items() %}
+          <div class="tile" onclick="toggleRecords('{{ date }}')">
+            <h2>📆 {{ date }}</h2>
+            <div id="records-{{ date }}" style="display: none; margin-top: 10px;">
+              {% for record in records %}
+                <div style="border-top: 1px solid rgba(255,255,255,0.2); padding-top: 8px; margin-top: 8px;">
+                  <p><strong>Exercise:</strong> {{ record.exercise|capitalize }}</p>
+                  <p><strong>Reps:</strong> {{ record.reps }}</p>
+                  <p><strong>Time:</strong> {{ record.time }}</p>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="no-data">No sessions yet. Start your fitness journey today! 💪</p>
+    {% endif %}
+  </div>
+
+  <script>
+    const quotes = [
+      "Push yourself, because no one else is going to do it for you.",
+      "Train insane or remain the same.",
+      "Your only limit is you.",
+      "No pain, no gain. Shut up and train.",
+      "Sweat is just fat crying.",
+      "The body achieves what the mind believes.",
+      "Excuses don’t burn calories.",
+      "Every rep counts. Every step is progress.",
+      "Winners train, losers complain.",
+      "Discipline is doing it even when you don’t feel like it."
+    ];
+
+    document.getElementById("quoteBox").innerText =
+      quotes[Math.floor(Math.random() * quotes.length)];
+
+    function toggleHistory() {
+      const section = document.getElementById('history-section');
+      section.style.display = section.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function toggleRecords(date) {
+      const box = document.getElementById('records-' + date);
+      box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    }
+  </script>
+
+</body>
+</html>
